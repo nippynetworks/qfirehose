@@ -240,11 +240,12 @@ static void fh_xml_set_value(char *xml_line, const char *key, unsigned value) {
 
 static int fh_parse_xml_line(const char *xml_line, struct fh_cmd *fh_cmd) {
     const char *pchar = NULL;
-    size_t len = strlen(xml_line);
+    size_t len;
 
     memset(fh_cmd, 0, sizeof( struct fh_cmd));
-    strncpy(fh_cmd->xml_original_data, xml_line, 512);
-    if (fh_cmd->xml_original_data[len - 1] == '\n')
+    strncpy(fh_cmd->xml_original_data, xml_line, sizeof(fh_cmd->xml_original_data) - 1);
+    len = strlen(fh_cmd->xml_original_data);
+    if (len && fh_cmd->xml_original_data[len - 1] == '\n')
         fh_cmd->xml_original_data[len - 1] = '\0';
 
     if (strstr(xml_line, "vendor=\"quectel\"")) {
@@ -695,31 +696,31 @@ static int fh_send_cmd(struct fh_data *fh_data, const struct fh_cmd *fh_cmd) {
     unsigned xml_size = fh_data->xml_tx_size;
     xml_buf[0] = '\0';
 
-    snprintf(xml_buf + strlen(xml_buf), xml_size, "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n");
-    snprintf(xml_buf + strlen(xml_buf), xml_size, "<data>\n");
+    snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n");
+    snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "<data>\n");
 
     pstart = xml_buf + strlen(xml_buf);
     if (!strcmp(fh_cmd->cmd.type, "vendor")) {
-        snprintf(xml_buf + strlen(xml_buf), xml_size, "%s", fh_cmd->xml_original_data);
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "%s", fh_cmd->xml_original_data);
     }
     else if (!strcmp(fh_cmd->cmd.type, "erase")) {
-        snprintf(xml_buf + strlen(xml_buf), xml_size, "%s", fh_cmd->xml_original_data);
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "%s", fh_cmd->xml_original_data);
     }
     else if (!strcmp(fh_cmd->cmd.type, "program")) {
         if (fh_cmd->program.sparse != NULL && !strncasecmp(fh_cmd->program.sparse, "true", 4))
         {
-            snprintf(xml_buf + strlen(xml_buf), xml_size,
+            snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf),
                 "<program filename=\"%.120s\" SECTOR_SIZE_IN_BYTES=\"%d\" num_partition_sectors=\"%d\" physical_partition_number=\"%d\" start_sector=\"%d\" file_sector_offset=\"%d\" sparse=\"%.120s\" UNSPARSE_FILE_SIZE=\"%d\" />",
                 fh_cmd->program.filename, fh_cmd->program.SECTOR_SIZE_IN_BYTES, fh_cmd->program.num_partition_sectors, fh_cmd->program.physical_partition_number, fh_cmd->program.start_sector, fh_cmd->program.file_sector_offset, fh_cmd->program.sparse, fh_cmd->program.UNSPARSE_FILE_SIZE);
         }
         else
-            snprintf(xml_buf + strlen(xml_buf), xml_size, "%s", fh_cmd->xml_original_data);
+            snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "%s", fh_cmd->xml_original_data);
     }
     else if (!strcmp(fh_cmd->cmd.type, "patch")) {
-        snprintf(xml_buf + strlen(xml_buf), xml_size, "%s", fh_cmd->xml_original_data);
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "%s", fh_cmd->xml_original_data);
     }
     else if (!strcmp(fh_cmd->cmd.type, "configure")) {
-        snprintf(xml_buf + strlen(xml_buf), xml_size,
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf),
             "<configure MemoryName=\"%.8s\" Verbose=\"%d\" AlwaysValidate=\"%d\" MaxDigestTableSizeInBytes=\"%d\" MaxPayloadSizeToTargetInBytes=\"%d\"  ZlpAwareHost=\"%d\" SkipStorageInit=\"%d\" />",
             fh_cmd->cfg.MemoryName, fh_cmd->cfg.Verbose, fh_cmd->cfg.AlwaysValidate,
             fh_cmd->cfg.MaxDigestTableSizeInBytes,
@@ -727,11 +728,11 @@ static int fh_send_cmd(struct fh_data *fh_data, const struct fh_cmd *fh_cmd) {
             fh_cmd->cfg.ZlpAwareHost, fh_cmd->cfg.SkipStorageInit);
     }
     else if (!strcmp(fh_cmd->cmd.type, "setbootablestoragedrive")) {
-        snprintf(xml_buf + strlen(xml_buf), xml_size, "<setbootablestoragedrive value=\"%d\" />",
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "<setbootablestoragedrive value=\"%d\" />",
             !strcmp(q_device_type, "ufs") ? 1 : 0);
     }
     else if (!strcmp(fh_cmd->cmd.type, "reset")) {
-        snprintf(xml_buf + strlen(xml_buf), xml_size, "<power DelayInSeconds=\"%u\" value=\"reset\" />", 10);
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "<power DelayInSeconds=\"%u\" value=\"reset\" />", 10);
     }
     else {
         dbg_time("%s unkonw fh_cmd->cmd.type=%s\n", __func__, fh_cmd->cmd.type);
@@ -740,15 +741,15 @@ static int fh_send_cmd(struct fh_data *fh_data, const struct fh_cmd *fh_cmd) {
 
     pend = xml_buf + strlen(xml_buf);
     dbg_time("%.*s\n", (int)(pend - pstart),  pstart);
-    //snprintf(xml_buf + strlen(xml_buf), xml_size, "\n</data>");
+    //snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "\n</data>");
 
     if (!strcmp(fh_cmd->cmd.type, "setbootablestoragedrive") || !strcmp(fh_cmd->cmd.type, "reset")
        || !strcmp(fh_cmd->cmd.type, "configure"))
     {
-        snprintf(xml_buf + strlen(xml_buf), xml_size, "\n</data>\n");
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "\n</data>\n");
     }
     else
-        snprintf(xml_buf + strlen(xml_buf), xml_size, "\n</data>");
+        snprintf(xml_buf + strlen(xml_buf), xml_size - (unsigned)strlen(xml_buf), "\n</data>");
 
     tx_len = qusb_noblock_write(fh_data->usb_handle, xml_buf, strlen(xml_buf), strlen(xml_buf), 3000, fh_data->ZlpAwareHost);
 
